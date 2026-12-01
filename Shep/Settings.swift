@@ -21,13 +21,11 @@ enum SettingsKey {
 }
 
 /// The panes of the Settings window.
-enum SettingsPane: String, CaseIterable, Identifiable {
+enum SettingsPane: String {
     case general = "General"
     case terminal = "Terminal"
     case alerts = "Alerts"
     case machines = "Machines"
-
-    var id: Self { self }
 
     var symbol: String {
         switch self {
@@ -37,55 +35,41 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .machines: "xserve"
         }
     }
-
-    var color: Color {
-        switch self {
-        case .general: .gray
-        case .terminal: .indigo
-        case .alerts: .red
-        case .machines: .blue
-        }
-    }
 }
 
-/// The Settings window: a list of panes at the side, as in System Settings.
+/// The Settings window: a tab for each pane in the toolbar, as in most Mac apps.
 struct SettingsView: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        NavigationSplitView {
-            List(SettingsPane.allCases, selection: selection) { pane in
-                Label {
-                    Text(pane.rawValue)
-                } icon: {
-                    Image(systemName: pane.symbol)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white)
-                        .frame(width: 20, height: 20)
-                        .background(pane.color.gradient, in: .rect(cornerRadius: 5))
-                }
-                .tag(pane)
-            }
-            .navigationSplitViewColumnWidth(180)
-            .toolbar(removing: .sidebarToggle)
-        } detail: {
-            Form {
-                switch model.settingsPane {
-                case .general: GeneralSettings()
-                case .terminal: TerminalSettings()
-                case .alerts: AlertSettings()
-                case .machines: MachineSettings(model: model)
-                }
-            }
-            .formStyle(.grouped)
-            .navigationTitle(model.settingsPane.rawValue)
+        TabView(selection: $model.settingsPane) {
+            Form { GeneralSettings() }
+                .settingsPane(.general)
+            Form { TerminalSettings() }
+                .settingsPane(.terminal)
+            Form { AlertSettings() }
+                .settingsPane(.alerts)
+            // The list of machines can be long: the form scrolls when it is higher than this.
+            Form { MachineSettings(model: model) }
+                .formStyle(.grouped)
+                .frame(width: 600)
+                .frame(maxHeight: 440)
+                .fixedSize(horizontal: false, vertical: true)
+                .tabItem { Label(SettingsPane.machines.rawValue, systemImage: SettingsPane.machines.symbol) }
+                .tag(SettingsPane.machines)
         }
-        .frame(width: 700, height: 440)
     }
+}
 
-    /// The list can have no selection for a moment: the pane stays.
-    private var selection: Binding<SettingsPane?> {
-        Binding { model.settingsPane } set: { if let pane = $0 { model.settingsPane = pane } }
+private extension View {
+    /// A short pane: as high as its contents.
+    func settingsPane(_ pane: SettingsPane) -> some View {
+        formStyle(.grouped)
+            .scrollDisabled(true)
+            .frame(width: 600)
+            .fixedSize(horizontal: false, vertical: true)
+            .tabItem { Label(pane.rawValue, systemImage: pane.symbol) }
+            .tag(pane)
     }
 }
 
