@@ -240,7 +240,8 @@ struct Sidebar: View {
     }
 
     private func agentRow(_ terminal: TerminalRecord, isSubAgent: Bool) -> some View {
-        Button {
+        let isSelected = terminal.address == model.focusedTerminalAddress
+        return Button {
             model.show(terminal: terminal.address)
         } label: {
             // Each piece of information has its own line. The status is on the first line.
@@ -282,7 +283,14 @@ struct Sidebar: View {
         }
         .buttonStyle(.plain)
         // The selection of the list is the active space: an agent row is a button, not a selection.
+        // The agent that has the keyboard gets a paler highlight than the active space.
         .selectionDisabled()
+        .listRowBackground(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(isSelected ? AnyShapeStyle(.selection.opacity(0.5)) : AnyShapeStyle(.clear))
+                .padding(.horizontal, 10)
+        )
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .contextMenu {
             Button(Attention.isPinned(terminal) ? "Unpin" : "Pin") { model.togglePin(terminal) }
             Button("Mark as Unread") { model.markUnread(terminal) }

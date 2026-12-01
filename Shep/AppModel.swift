@@ -89,6 +89,12 @@ final class AppModel {
         return focusedPaneIDs[tab.id].flatMap { panes.contains($0) ? $0 : nil } ?? panes.first
     }
 
+    /// The terminal that has the keyboard in the active tab.
+    var focusedTerminalAddress: String? {
+        guard let tab = activeTab, let paneID = focusedPaneID else { return nil }
+        return tab.root.address(ofPane: paneID)
+    }
+
     /// The pane that fills the active tab, if the tab is zoomed.
     var zoomedPane: LayoutDocument.Pane? {
         guard let tab = activeTab, let paneID = zoomedPaneIDs[tab.id], let address = tab.root.address(ofPane: paneID) else { return nil }
@@ -183,8 +189,7 @@ final class AppModel {
     func selectAgent(offset: Int) {
         let addresses = agents.map(\.terminal.address)
         guard !addresses.isEmpty else { return }
-        let focused = activeTab.flatMap { tab in focusedPaneID.flatMap { tab.root.address(ofPane: $0) } }
-        let index = focused.flatMap { addresses.firstIndex(of: $0) }.map { $0 + offset } ?? 0
+        let index = focusedTerminalAddress.flatMap { addresses.firstIndex(of: $0) }.map { $0 + offset } ?? 0
         show(terminal: addresses[(index + addresses.count) % addresses.count])
     }
 
@@ -471,7 +476,7 @@ final class AppModel {
     }
 
     private func folderForNewTerminal(in space: LayoutDocument.Space) -> String? {
-        let focused = activeTab.flatMap { tab in focusedPaneID.flatMap { tab.root.address(ofPane: $0) } }.flatMap { terminals.terminals[$0] }
+        let focused = focusedTerminalAddress.flatMap { terminals.terminals[$0] }
         if let folder = focused?.workingFolder, !folder.isEmpty { return folder }
         return space.folder.isEmpty ? nil : space.folder
     }
