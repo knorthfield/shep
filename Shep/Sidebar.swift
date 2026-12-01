@@ -117,6 +117,10 @@ struct Sidebar: View {
                     leaveFilter()
                 }
                 .onExitCommand { leaveFilter() }
+            if !filter.isEmpty {
+                headerButton("Clear Filter", symbol: "xmark.circle.fill") { filter = "" }
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
