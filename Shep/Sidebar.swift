@@ -9,44 +9,54 @@ struct Sidebar: View {
     @State private var machineError: String?
     @State private var filter = ""
     @FocusState private var isFilterFocused: Bool
+    @State private var agentsFittingHeight: CGFloat = 0
+    @State private var draggedAgentsHeight: CGFloat?
+    @State private var agentsHeightAtDragStart: CGFloat?
 
     private static let localMachineName = "This Computer"
+    private static let minimumListHeight: CGFloat = 80
 
     var body: some View {
         // The machines and the agents scroll independently. The user drags the divider between them.
-        VSplitView {
-            List(selection: selection) {
-                if showsSection(ofMachine: nil) {
-                    Section {
-                        MachineHeader(name: Self.localMachineName, symbol: "desktopcomputer") {
-                            headerButton("New Space", symbol: "plus") { model.newSpace() }
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                List(selection: selection) {
+                    if showsSection(ofMachine: nil) {
+                        Section {
+                            MachineHeader(name: Self.localMachineName, symbol: "desktopcomputer") {
+                                headerButton("New Space", symbol: "plus") { model.newSpace() }
+                            }
+                            spaceRows(onMachine: nil)
                         }
-                        spaceRows(onMachine: nil)
+                    }
+                    // One list for the active and the paused machines: a machine shows one time and keeps its place.
+                    ForEach(model.sidebarMachines, id: \.machine.name) { entry in
+                        if entry.isPaused {
+                            if filter.isEmpty || SidebarFilter.matches(entry.machine.name, filter: filter) {
+                                pausedSection(entry.machine)
+                            }
+                        } else if showsSection(ofMachine: entry.machine.name) {
+                            activeSection(entry.machine)
+                        }
                     }
                 }
-                // One list for the active and the paused machines: a machine shows one time and keeps its place.
-                ForEach(model.sidebarMachines, id: \.machine.name) { entry in
-                    if entry.isPaused {
-                        if filter.isEmpty || SidebarFilter.matches(entry.machine.name, filter: filter) {
-                            pausedSection(entry.machine)
-                        }
-                    } else if showsSection(ofMachine: entry.machine.name) {
-                        activeSection(entry.machine)
-                    }
+                .listStyle(.sidebar)
+                .safeAreaBar(edge: .top, spacing: 0) { filterField }
+                agentsDivider(sidebarHeight: proxy.size.height)
+                List {
+                    agentsSection
                 }
+                .listStyle(.sidebar)
+                // Bars, not insets: the rows that scroll under the heading and the footer fade out and do not show through them.
+                .safeAreaBar(edge: .top, spacing: 0) { agentsHeading }
+                .safeAreaBar(edge: .bottom, spacing: 0) { footer }
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom
+                } action: { _, height in
+                    agentsFittingHeight = height
+                }
+                .frame(height: agentsHeight(sidebarHeight: proxy.size.height))
             }
-            // Inside the split view, a list does not get the sidebar style by itself.
-            .listStyle(.sidebar)
-            .safeAreaBar(edge: .top, spacing: 0) { filterField }
-            .frame(minHeight: 80)
-            List {
-                agentsSection
-            }
-            .listStyle(.sidebar)
-            // Bars, not insets: the rows that scroll under the heading and the footer fade out and do not show through them.
-            .safeAreaBar(edge: .top, spacing: 0) { agentsHeading }
-            .safeAreaBar(edge: .bottom, spacing: 0) { footer }
-            .frame(minHeight: 80)
         }
         .alert("Rename Space", isPresented: isRenaming) {
             TextField("Name", text: $newName)
@@ -188,6 +198,30 @@ struct Sidebar: View {
     }
 
     // MARK: Agents
+
+    /// The height that the user set, or the height that shows all agents, but not more than half of the sidebar.
+    private func agentsHeight(sidebarHeight: CGFloat) -> CGFloat {
+        let height = draggedAgentsHeight ?? min(agentsFittingHeight, sidebarHeight / 2)
+        return max(Self.minimumListHeight, min(height, sidebarHeight - Self.minimumListHeight))
+    }
+
+    /// The user drags the divider to set the height of the agents. A double-click gives the automatic height back.
+    private func agentsDivider(sidebarHeight: CGFloat) -> some View {
+        Divider()
+            .padding(.vertical, 3)
+            .contentShape(.rect)
+            .pointerStyle(.rowResize)
+            .gesture(
+                DragGesture(coordinateSpace: .global)
+                    .onChanged { drag in
+                        let heightAtDragStart = agentsHeightAtDragStart ?? agentsHeight(sidebarHeight: sidebarHeight)
+                        agentsHeightAtDragStart = heightAtDragStart
+                        draggedAgentsHeight = heightAtDragStart - drag.translation.height
+                    }
+                    .onEnded { _ in agentsHeightAtDragStart = nil }
+            )
+            .onTapGesture(count: 2) { draggedAgentsHeight = nil }
+    }
 
     private var agentsSection: some View {
         Section {
